@@ -5,29 +5,40 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Mitades</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;padding:16px;font-family:sans-serif;background:#f6f4ef;color:#222;text-align:center;user-select:none}
-h1{margin:4px 0 12px}
-button{font-size:16px;padding:10px 14px;margin:3px;border:1px solid #bbb;border-radius:10px;background:#fff;color:#222}
-button.on{background:#222;color:#fff;border-color:#222}
-#board{position:relative;width:min(92vw,420px);aspect-ratio:1;margin:14px auto;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
-.cell{background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;border:2px solid transparent}
-.cell.fixed{background:#e4e0d6}
-.cell.bad{border-color:#d33;background:#fde5e5}
-.v1::after{content:"";width:58%;height:58%;border-radius:50%;background:#e8871e}
-.v2::after{content:"";width:46%;height:46%;border-radius:4px;background:#2b6cb0;transform:rotate(45deg)}
-.sign{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;line-height:18px;border-radius:50%;background:#f6f4ef;border:1px solid #999;font-weight:bold;font-size:14px;pointer-events:none}
-#msg{min-height:24px;font-weight:bold;font-size:18px}
-p{font-size:14px;color:#555;max-width:420px;margin:12px auto}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:12px 8px;font-family:system-ui,sans-serif;background:radial-gradient(circle at 50% 0,#1d2333,#0b0d13 70%) fixed #0b0d13;color:#e8eaf2;user-select:none;touch-action:manipulation}
+header{width:min(calc(100vw - 16px),640px);display:flex;justify-content:space-between;align-items:baseline}
+h1{font-size:32px;letter-spacing:.5px}
+#time{font-size:18px;color:#8d95ac;font-variant-numeric:tabular-nums}
+button{font:600 15px system-ui,sans-serif;color:#e8eaf2;background:#1b2030;border:1px solid #2b3247;border-radius:12px;padding:17px 8px;transition:transform .08s,background .15s}
+button:active{transform:scale(.94);background:#2a3146}
+.row{width:min(calc(100vw - 16px),640px);display:flex;gap:8px}
+.row button{flex:1}
+#levels{background:#141825;border-radius:14px;padding:4px;gap:4px}
+#levels button{border:0;background:none;color:#8d95ac;padding:11px}
+#levels button.on{background:#323a54;color:#fff}
+#board{position:relative;width:min(calc(100vw - 16px),68dvh,640px);aspect-ratio:1;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(6,1fr);gap:6px}
+.cell{position:relative;min-width:0;min-height:0;background:#1b2030;border-radius:12px;box-shadow:inset 0 0 0 1px #2b3247,0 3px 0 #07090e;transition:transform .08s,background .15s;touch-action:none}
+.cell.fixed{background:#2b3248;box-shadow:inset 0 0 0 1px #404a68}
+.cell.press{transform:scale(.9);background:#333c58}
+.cell.bad{background:#3d1a24;box-shadow:inset 0 0 0 2px #ff5d6c}
+.cell::after{content:"";position:absolute;inset:0;margin:auto}
+.v1::after{width:56%;height:56%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd27a,#f08a1c);box-shadow:0 0 12px #f08a1c66;animation:a .16s ease-out}
+.v2::after{width:43%;height:43%;border-radius:5px;background:linear-gradient(135deg,#8fd0ff,#2f7fe0);box-shadow:0 0 12px #2f7fe066;transform:rotate(45deg);animation:b .16s ease-out}
+@keyframes a{from{transform:scale(.4)}}
+@keyframes b{from{transform:rotate(45deg) scale(.4)}}
+.sign{position:absolute;z-index:1;transform:translate(-50%,-50%);width:25px;height:25px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#0b0d13;border:1.5px solid #c9cfe4;color:#fff;font-weight:700;font-size:18px;line-height:1;pointer-events:none}
+#msg{min-height:22px;font-weight:700;font-size:18px;color:#6ee7a0}
+#board.win .cell{animation:w .5s ease}
+@keyframes w{50%{transform:scale(1.08)}}
 </style>
 </head>
 <body>
-<h1>Mitades</h1>
-<div id="levels"><button data-l="0">Fácil</button><button data-l="1">Medio</button><button data-l="2">Difícil</button></div>
+<header><h1>Mitades</h1><span id="time">0:00</span></header>
+<div class="row" id="levels"><button data-l="0">Fácil</button><button data-l="1">Medio</button><button data-l="2">Difícil</button></div>
 <div id="board"></div>
 <div id="msg"></div>
-<button id="new">Nuevo juego</button><button id="reset">Reiniciar</button>
-<p>Completá con círculos y rombos: 3 de cada uno por fila y columna, nunca más de 2 iguales seguidos. <b>=</b> une casillas iguales y <b>×</b> distintas.</p>
+<div class="row"><button id="undo">Deshacer</button><button id="reset">Reiniciar</button><button id="new">Nuevo</button></div>
 <script>
 /*LOGIC*/
 const N=6;
@@ -62,7 +73,7 @@ function solution(){
 // Deduce sin adivinar. level 1: reglas directas; level 2: probar combinaciones de cada fila/columna.
 function solve(givens,signs,level){
   const g=givens.slice();
-  let changed=true,usedHard=false;
+  let changed=true,hard=0;
   const set=(i,v)=>{if(!g[i]){g[i]=v;changed=true;}};
   while(changed){
     changed=false;
@@ -83,48 +94,69 @@ function solve(givens,signs,level){
         const fits=PATTERNS.filter(p=>
           line.every((i,j)=>!g[i]||g[i]==p[j]) &&
           signs.every(s=>{const x=line.indexOf(s.a),y=line.indexOf(s.b);return x<0||y<0||(p[x]==p[y])==s.eq;}));
-        line.forEach((i,j)=>{if(!g[i]&&fits.length&&fits.every(p=>p[j]==fits[0][j])){set(i,fits[0][j]);usedHard=true;}});
+        let found=false;
+        line.forEach((i,j)=>{if(!g[i]&&fits.length&&fits.every(p=>p[j]==fits[0][j])){set(i,fits[0][j]);found=true;}});
+        if(found){hard++;break;} // de a un paso, para medir la dificultad
       }
     }
   }
-  return {solved:g.every(v=>v),grid:g,usedHard};
+  return {solved:g.every(v=>v),grid:g,hard};
 }
-function build(sol,level){
-  const clues=[];
-  for(let i=0;i<N*N;i++) clues.push({cell:i});
+// signs: signos al inicio; min: signos que siempre quedan; extra: pistas de regalo
+const CFG=[
+  {logic:1,signs:14,min:9,extra:6,tries:1},
+  {logic:1,signs:14,min:9,extra:0,tries:4},
+  {logic:2,signs:14,min:9,extra:0,tries:40}
+];
+function build(sol,c){
+  const edges=[];
   for(let i=0;i<N*N;i++){
-    if(i%N<N-1) clues.push({a:i,b:i+1,eq:sol[i]==sol[i+1]});
-    if(i<N*(N-1)) clues.push({a:i,b:i+N,eq:sol[i]==sol[i+N]});
+    if(i%N<N-1) edges.push({a:i,b:i+1,eq:sol[i]==sol[i+1]});
+    if(i<N*(N-1)) edges.push({a:i,b:i+N,eq:sol[i]==sol[i+N]});
   }
-  const split=list=>{
-    const givens=Array(N*N).fill(0),signs=[];
-    for(const c of list) c.cell===undefined?signs.push(c):givens[c.cell]=sol[c.cell];
-    return {givens,signs};
-  };
-  // primero se sacan signos sueltos para que no abrumen
-  const all=shuffle(clues);
-  let signsKept=shuffle(all.filter(c=>c.cell===undefined)).slice(0,[14,11,9][level]);
-  let kept=all.filter(c=>c.cell!==undefined).concat(signsKept);
-  const removed=[];
-  for(const c of shuffle(kept.slice())){
-    const trial=kept.filter(x=>x!==c);
-    const p=split(trial);
-    if(solve(p.givens,p.signs,level==2?2:1).solved){kept=trial;removed.push(c);}
+  // signos mezclados entre = y ×, sin que dos compartan casilla mientras se pueda
+  const eq=shuffle(edges.filter(e=>e.eq)),ne=shuffle(edges.filter(e=>!e.eq));
+  const signs=[],used=new Set();
+  for(const free of [true,false]){
+    for(let k=0;signs.length<c.signs&&k<edges.length*2;k++){
+      const list=signs.filter(s=>s.eq).length<=signs.length/2?eq:ne;
+      const at=list.findIndex(e=>!free||(!used.has(e.a)&&!used.has(e.b)));
+      if(at<0) continue;
+      const [e]=list.splice(at,1);signs.push(e);used.add(e.a);used.add(e.b);
+    }
   }
-  if(level==0) kept=kept.concat(shuffle(removed.filter(c=>c.cell!==undefined)).slice(0,6));
-  return split(kept);
+  const givens=sol.slice(),removed=[];
+  for(const i of shuffle([...Array(N*N).keys()])){
+    givens[i]=0;
+    if(solve(givens,signs,c.logic).solved) removed.push(i); else givens[i]=sol[i];
+  }
+  for(const s of shuffle(signs.slice())){
+    if(signs.length<=c.min) break;
+    const rest=signs.filter(x=>x!==s);
+    if(solve(givens,rest,c.logic).solved) signs.splice(signs.indexOf(s),1);
+  }
+  for(const i of shuffle(removed).slice(0,c.extra)) givens[i]=sol[i];
+  return {sol,givens,signs};
 }
+// Fácil: muchas pistas. Medio: las justas. Difícil: la que más deducciones largas exige.
 function generate(level){
-  let p,sol;
-  for(let t=0;t<40;t++){
-    sol=solution();p=build(sol,level);
-    if(level<2||solve(p.givens,p.signs,2).usedHard) break;
+  const c=CFG[level];
+  let best,score=-1e9;
+  for(let t=0;t<c.tries;t++){
+    const p=build(solution(),c);
+    const r=solve(p.givens,p.signs,c.logic);
+    const n=level==2?r.hard*10-p.givens.filter(v=>v).length:-p.givens.filter(v=>v).length;
+    if(n>score){best=p;score=n;}
   }
-  return {sol,givens:p.givens,signs:p.signs};
+  return best;
 }
 /*ENDLOGIC*/
-let level=0,puzzle,grid,done,start;
-const board=document.getElementById("board"),msg=document.getElementById("msg");
+let level=0,puzzle,grid,history,done,start,errTimer;
+const $=id=>document.getElementById(id);
+const board=$("board"),msg=$("msg");
+const clock=t=>Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
+const elapsed=()=>Math.floor((Date.now()-start)/1000);
+setInterval(()=>{if(!done)$("time").textContent=clock(elapsed());},250);
 function errors(){
   const bad=new Set();
   for(const line of LINES){
@@ -140,22 +172,48 @@ function errors(){
   for(const s of puzzle.signs) if(grid[s.a]&&grid[s.b]&&(grid[s.a]==grid[s.b])!=s.eq){bad.add(s.a);bad.add(s.b);}
   return bad;
 }
-function draw(){
+const cells=()=>board.querySelectorAll(".cell");
+function paint(i){
+  const el=cells()[i];
+  el.classList.remove("v0","v1","v2");el.classList.add("v"+grid[i]);
+}
+function check(){
+  clearTimeout(errTimer);
   const bad=errors();
-  [...board.querySelectorAll(".cell")].forEach((el,i)=>{
-    el.className="cell v"+grid[i]+(puzzle.givens[i]?" fixed":"")+(bad.has(i)?" bad":"");
-  });
-  done=grid.every(v=>v)&&!bad.size;
-  msg.textContent=done?"¡Resuelto en "+Math.round((Date.now()-start)/1000)+" s!":"";
+  const won=grid.every(v=>v)&&!bad.size;
+  // los errores que ya se corrigieron se apagan al instante; los nuevos esperan
+  cells().forEach((el,i)=>{if(!bad.has(i))el.classList.remove("bad");});
+  errTimer=setTimeout(()=>cells().forEach((el,i)=>el.classList.toggle("bad",bad.has(i))),800);
+  if(won&&!done){
+    done=true;$("time").textContent=clock(elapsed());
+    msg.textContent="¡Resuelto en "+clock(elapsed())+"!";
+    board.classList.add("win");
+    if(navigator.vibrate)navigator.vibrate([30,60,30]);
+  }
+}
+function tap(i){
+  if(done||puzzle.givens[i])return;
+  history.push([i,grid[i]]);
+  grid[i]=(grid[i]+1)%3;paint(i);check();
+  if(navigator.vibrate&&!done)navigator.vibrate(10);
+}
+function restart(){
+  grid=puzzle.givens.slice();history=[];done=false;start=Date.now();
+  msg.textContent="";board.classList.remove("win");
+  grid.forEach((v,i)=>paint(i));cells().forEach(el=>el.classList.remove("bad"));
+  clearTimeout(errTimer);
 }
 function newGame(){
   document.querySelectorAll("#levels button").forEach(b=>b.className=b.dataset.l==level?"on":"");
-  puzzle=generate(level);grid=puzzle.givens.slice();done=false;start=Date.now();
+  puzzle=generate(level);
   board.innerHTML="";
   for(let i=0;i<N*N;i++){
     const el=document.createElement("div");
-    el.onclick=()=>{if(done||puzzle.givens[i])return;grid[i]=(grid[i]+1)%3;draw();};
-    board.appendChild(el);el.className="cell";
+    el.className="cell"+(puzzle.givens[i]?" fixed":"");
+    // responde al apoyar el dedo, sin esperar a que lo levantes
+    el.onpointerdown=()=>{if(!puzzle.givens[i]){el.classList.add("press");tap(i);}};
+    el.onpointerup=el.onpointerleave=el.onpointercancel=()=>el.classList.remove("press");
+    board.appendChild(el);
   }
   for(const s of puzzle.signs){
     const el=document.createElement("div");
@@ -164,11 +222,12 @@ function newGame(){
     el.style.top=((Math.floor(s.a/N)+Math.floor(s.b/N)+1)/2/N*100)+"%";
     board.appendChild(el);
   }
-  draw();
+  restart();
 }
 document.querySelectorAll("#levels button").forEach(b=>b.onclick=()=>{level=+b.dataset.l;newGame();});
-document.getElementById("new").onclick=newGame;
-document.getElementById("reset").onclick=()=>{grid=puzzle.givens.slice();start=Date.now();draw();};
+$("new").onclick=newGame;
+$("reset").onclick=restart;
+$("undo").onclick=()=>{if(done||!history.length)return;const [i,v]=history.pop();grid[i]=v;paint(i);check();};
 newGame();
 </script>
 </body>
